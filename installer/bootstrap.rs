@@ -9,10 +9,11 @@ use std::process::{self, Command};
 use std::ptr;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-#[cfg(package_amd64)]
-const IMAGE_FILE_MACHINE_AMD64: u16 = 0x8664;
-#[cfg(package_arm64)]
-const IMAGE_FILE_MACHINE_ARM64: u16 = 0xaa64;
+#[cfg(target_arch = "x86_64")]
+const PACKAGE_MACHINE: u16 = 0x8664; // IMAGE_FILE_MACHINE_AMD64
+#[cfg(target_arch = "aarch64")]
+const PACKAGE_MACHINE: u16 = 0xaa64; // IMAGE_FILE_MACHINE_ARM64
+const PACKAGE: &[u8] = include_bytes!(env!("JIUJIANIME_INSTALLER_MSI"));
 
 #[link(name = "kernel32")]
 unsafe extern "system" {
@@ -50,17 +51,9 @@ fn install() -> Result<i32, Box<dyn std::error::Error>> {
         return Err(io::Error::last_os_error().into());
     }
 
-    let payload: &[u8] = match machine {
-        #[cfg(package_amd64)]
-        IMAGE_FILE_MACHINE_AMD64 => include_bytes!(env!("JIUJIANIME_INSTALLER_AMD64")),
-        #[cfg(package_arm64)]
-        IMAGE_FILE_MACHINE_ARM64 => include_bytes!(env!("JIUJIANIME_INSTALLER_ARM64")),
-        _ => {
-            return Err(
-                format!("此安装包不包含当前 Windows 架构的组件（0x{machine:04X}）。").into(),
-            );
-        }
-    };
+    if machine != PACKAGE_MACHINE {
+        return Err(format!("此安装包不支持当前 Windows 架构（0x{machine:04X}）。").into());
+    }
 
     let mut system = vec![0_u16; 260];
     let length = unsafe { GetSystemDirectoryW(system.as_mut_ptr(), system.len() as u32) } as usize;
@@ -81,7 +74,7 @@ fn install() -> Result<i32, Box<dyn std::error::Error>> {
             .write(true)
             .create_new(true)
             .open(&package)?
-            .write_all(payload)?;
+            .write_all(PACKAGE)?;
         Command::new(msiexec).arg("/i").arg(&package).status()
     })();
     let _ = fs::remove_file(package);

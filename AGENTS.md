@@ -16,7 +16,7 @@ Engine：九键输入引擎
 2. 对于DEBUG编译，在build目录中创建debug目录，所有编译内容保存到debug目录中。
 3. 对于RELEASE编译，在build目录中创建release目录，所有编译内容保存到release目录中。
 4. 每次编译时同时进行DEBUG编译、RELEASE编译。
-5. 将RELEASE编译出的文件打包进同一个安装程序（同时生成`JiujianIME_{VERSION}_installer.msi` 和 `JiujianIME_{VERSION}_installer.exe`），安装程序保存到build目录中。
+5. 将RELEASE编译出的文件打包进同一个安装程序（同时生成`JiujianIME_{VERSION}_{ARCHITECTURE}_installer.msi` 和 `JiujianIME_{VERSION}_{ARCHITECTURE}_installer.exe`），安装程序保存到build目录中。
 6. 每个模块都编译为独立的二进制文件。
 
 # 核心创意

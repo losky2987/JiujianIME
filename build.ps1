@@ -27,7 +27,6 @@ try {
     if ($null -eq $project -or $null -eq $base) { throw 'The JiujianIME and Base packages are required.' }
 
     $failures = [System.Collections.Generic.List[string]]::new()
-    $releaseFiles = @{}
 
     foreach ($arch in ($Architecture.ToUpperInvariant() | Select-Object -Unique)) {
         $triple = $triples[$arch]
@@ -75,7 +74,32 @@ try {
                     }
                 }
                 if (!$hasBase) { throw "The $profile build did not produce the Base DLL." }
-                if ($profile -eq 'release') { $releaseFiles[$arch] = @($files.Values | Sort-Object) }
+                if ($profile -eq 'release') { $releaseFiles = @($files.Values | Sort-Object) }
+            }
+
+            $work = Join-Path $buildRoot ("release/installer/" + [guid]::NewGuid().ToString('N'))
+            New-Item -Path $work -ItemType Directory -Force | Out-Null
+            $installerName = "JiujianIME_$($project.version)_${arch}_installer"
+            $package = Join-Path $work "$installerName.msi"
+            $bootstrap = Join-Path $work "$installerName.exe"
+            & (Join-Path $PSScriptRoot 'installer/New-ReleaseMsi.ps1') `
+                -Architecture $arch -Files $releaseFiles -Version $project.version -OutputPath $package
+
+            $variable = 'JIUJIANIME_INSTALLER_MSI'
+            $oldPayload = [Environment]::GetEnvironmentVariable($variable, 'Process')
+            try {
+                [Environment]::SetEnvironmentVariable($variable, $package, 'Process')
+                & rustc --edition 2024 --target $triple -C opt-level=s -C strip=symbols -o $bootstrap `
+                    (Join-Path $PSScriptRoot 'installer/bootstrap.rs')
+                if ($LASTEXITCODE -ne 0) { throw 'Could not compile the installer launcher.' }
+            } finally {
+                [Environment]::SetEnvironmentVariable($variable, $oldPayload, 'Process')
+            }
+
+            foreach ($installer in @($bootstrap, $package)) {
+                $output = Join-Path $buildRoot ([IO.Path]::GetFileName($installer))
+                Move-Item -LiteralPath $installer -Destination $output -Force
+                Write-Output "Installer: $output"
             }
         } catch {
             $failures.Add("${arch}: $_")
@@ -83,40 +107,6 @@ try {
     }
 
     if ($failures.Count -gt 0) { throw ($failures -join [Environment]::NewLine) }
-
-    $work = Join-Path $buildRoot ("release/installer/" + [guid]::NewGuid().ToString('N'))
-    New-Item -Path $work -ItemType Directory -Force | Out-Null
-    $installerName = "JiujianIME_$($project.version)_installer.exe"
-    $bootstrap = Join-Path $work $installerName
-    $bootstrapArch = if ($releaseFiles.ContainsKey('AMD64')) { 'AMD64' } else { 'ARM64' }
-    $options = @(
-        '--edition', '2024', '--target', $triples[$bootstrapArch],
-        '-C', 'opt-level=s', '-C', 'strip=symbols', '-o', $bootstrap
-    )
-    $payloadVariables = @{}
-    try {
-        foreach ($arch in ($releaseFiles.Keys | Sort-Object)) {
-            $payloadDirectory = Join-Path $work $arch
-            New-Item -Path $payloadDirectory -ItemType Directory -Force | Out-Null
-            $package = Join-Path $payloadDirectory 'JiujianIME.msi'
-            & (Join-Path $PSScriptRoot 'installer/New-ReleaseMsi.ps1') `
-                -Architecture $arch -Files $releaseFiles[$arch] -Version $project.version -OutputPath $package
-
-            $variable = "JIUJIANIME_INSTALLER_$arch"
-            $payloadVariables[$variable] = [Environment]::GetEnvironmentVariable($variable, 'Process')
-            [Environment]::SetEnvironmentVariable($variable, $package, 'Process')
-            $options += @('--cfg', "package_$($arch.ToLowerInvariant())")
-        }
-        & rustc @options (Join-Path $PSScriptRoot 'installer/bootstrap.rs')
-        if ($LASTEXITCODE -ne 0) { throw 'Could not compile the installer launcher.' }
-    } finally {
-        foreach ($entry in $payloadVariables.GetEnumerator()) {
-            [Environment]::SetEnvironmentVariable($entry.Key, $entry.Value, 'Process')
-        }
-    }
-    $output = Join-Path $buildRoot $installerName
-    Move-Item -LiteralPath $bootstrap -Destination $output -Force
-    Write-Output "Installer: $output"
 } finally {
     Pop-Location
 }
