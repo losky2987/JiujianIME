@@ -15,8 +15,9 @@ Engine：九键输入引擎
 1. 在项目根目录下创建build目录。
 2. 对于DEBUG编译，在build目录中创建debug目录，所有编译内容保存到debug目录中。
 3. 对于RELEASE编译，在build目录中创建release目录，所有编译内容保存到release目录中。
-4. 每次编译时同时进行DEBUG编译、RELEASE编译和RELEASE编译产物安装程序，安装程序保存到build目录中。
-5. 每个模块都编译为独立的二进制文件。
+4. 每次编译时同时进行DEBUG编译、RELEASE编译。
+5. 将RELEASE编译出的文件打包进同一个安装程序（同时生成`JiujianIME_{VERSION}_installer.msi` 和 `JiujianIME_{VERSION}_installer.exe`），安装程序保存到build目录中。
+6. 每个模块都编译为独立的二进制文件。
 
 # 核心创意
 利用键盘的独立数字小键盘实现原手机的T9键盘，主要实现汉语拼音输入法。由于键盘的独立数字小键盘的数字排布与手机T9键盘不同，因此允许用户自行调整。
