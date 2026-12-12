@@ -53,6 +53,14 @@ unsafe extern "system" {
     fn SetTextColor(dc: Handle, color: u32) -> u32;
     fn SetBkMode(dc: Handle, mode: i32) -> i32;
     fn GdiFlush() -> i32;
+    fn GetTextExtentPoint32W(dc: Handle, text: *const u16, count: i32, size: *mut Size) -> i32;
+}
+
+#[repr(C)]
+#[derive(Default)]
+struct Size {
+    width: i32,
+    height: i32,
 }
 
 #[link(name = "user32")]
@@ -101,6 +109,7 @@ pub(crate) fn system_text_mask(
     font_pixels: i32,
     width: i32,
     height: i32,
+    caret: Option<usize>,
 ) -> io::Result<Vec<u8>> {
     let mut surface = TextDc {
         dc: unsafe { CreateCompatibleDC(ptr::null_mut()) },
@@ -154,24 +163,59 @@ pub(crate) fn system_text_mask(
     }; // DEFAULT_CHARSET, ANTIALIASED_QUALITY
     surface.select(surface.font)?;
 
+    let prefix = caret.map(|caret| {
+        text[..text.floor_char_boundary(caret)]
+            .encode_utf16()
+            .count()
+    });
     let text: Vec<_> = text.encode_utf16().collect();
     let text_count = i32::try_from(text.len()).map_err(|_| io::ErrorKind::InvalidInput)?;
+    let mut caret_size = Size::default();
+    if let Some(prefix) = prefix.filter(|prefix| *prefix != 0)
+        && unsafe {
+            GetTextExtentPoint32W(surface.dc, text.as_ptr(), prefix as i32, &mut caret_size)
+        } == 0
+    {
+        return Err(io::Error::other("GDI could not measure the text caret"));
+    }
+    let caret_width = (font_pixels / 14).clamp(1, 3).min(width);
+    let scroll = caret_size.width.saturating_sub(width - caret_width).max(0);
     let mut rect = Rect {
+        left: -scroll,
         right: width,
         bottom: height,
         ..Rect::default()
     };
-    let flags = 0x0004 | 0x0020 | 0x0800 | 0x8000; // VCENTER | SINGLELINE | NOPREFIX | END_ELLIPSIS
+    let flags = 0x0004 | 0x0020 | 0x0800; // VCENTER | SINGLELINE | NOPREFIX
+    let flags = if caret.is_none() {
+        flags | 0x8000
+    } else {
+        flags
+    }; // END_ELLIPSIS
     let drawn = unsafe {
         SetBkMode(surface.dc, 1); // TRANSPARENT
         SetTextColor(surface.dc, 0x00ff_ffff);
-        let drawn = DrawTextW(surface.dc, text.as_ptr(), text_count, &mut rect, flags);
+        let drawn = text.is_empty()
+            || DrawTextW(surface.dc, text.as_ptr(), text_count, &mut rect, flags) != 0;
         let flushed = GdiFlush();
-        drawn != 0 && flushed != 0
+        drawn && flushed != 0
     };
     if !drawn {
         return Err(io::Error::other("GDI could not draw the text"));
     }
     let pixels = unsafe { slice::from_raw_parts(pixels.cast::<u32>(), count) };
-    Ok(pixels.iter().map(|pixel| (*pixel & 0xff) as u8).collect())
+    let mut mask: Vec<_> = pixels.iter().map(|pixel| (*pixel & 0xff) as u8).collect();
+    if caret.is_some() {
+        let x = caret_size
+            .width
+            .saturating_sub(scroll)
+            .clamp(0, width - caret_width) as usize;
+        let length = font_pixels.min(height);
+        let top = (height - length) / 2;
+        for row in top..top + length {
+            let start = row as usize * width as usize + x;
+            mask[start..start + caret_width as usize].fill(255);
+        }
+    }
+    Ok(mask)
 }

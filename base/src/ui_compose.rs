@@ -1,6 +1,9 @@
 //! Declarative UI composition with component trees, styles, state and transitions.
 
+pub mod controls;
+
 use crate::ui_renderer::{Color, Rect, Scene, Text};
+use controls::{Control, ControlEvent, Input, Interaction, Paint, Widget};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
@@ -22,6 +25,7 @@ pub enum Direction {
 pub struct Node {
     key: Option<u64>,
     action: Option<u64>,
+    disabled: bool,
     classes: Vec<String>,
     style: Style,
     transition: Option<Transition>,
@@ -32,6 +36,7 @@ pub struct Node {
 enum Kind {
     Container(Direction, Vec<Node>),
     Label(String),
+    Control(Control),
 }
 
 impl Node {
@@ -43,10 +48,26 @@ impl Node {
         Self::new(Kind::Label(text.into()))
     }
 
+    /// Builds a control with a stable key and event ID.
+    pub fn control(id: u64, control: Control) -> Self {
+        Self::from_control(control).key(id).on_click(id)
+    }
+
+    pub(crate) fn from_control(control: Control) -> Self {
+        Self::new(Kind::Control(control))
+    }
+
+    /// Marks the node as disabled while keeping it in the layout.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
     fn new(kind: Kind) -> Self {
         Self {
             key: None,
             action: None,
+            disabled: false,
             classes: Vec::new(),
             style: Style::default(),
             transition: None,
@@ -195,17 +216,24 @@ impl std::error::Error for ComposeError {}
 pub struct ComposedFrame {
     pub scene: Scene,
     pub animating: bool,
-    hits: Vec<(Rect, u64)>,
+    hits: Vec<Hit>,
+    widgets: Vec<Widget>,
+}
+
+struct Hit {
+    bounds: Rect,
+    action: u64,
+    widget: Option<usize>,
 }
 
 impl ComposedFrame {
     /// Resolves the foremost click target in composition order.
     pub fn hit_test(&self, x: f32, y: f32) -> Option<u64> {
-        self.hits
-            .iter()
-            .rev()
-            .find(|(rect, _)| rect.contains(x, y))
-            .map(|(_, action)| *action)
+        self.hit(x, y).map(|hit| hit.action)
+    }
+
+    fn hit(&self, x: f32, y: f32) -> Option<&Hit> {
+        self.hits.iter().rev().find(|hit| hit.bounds.contains(x, y))
     }
 }
 
@@ -214,6 +242,7 @@ pub struct Composer {
     transitions: HashMap<u64, Track>,
     dirty: Rc<Cell<bool>>,
     animating: bool,
+    interaction: Interaction,
 }
 
 impl Composer {
@@ -227,6 +256,21 @@ impl Composer {
     /// Returns true after a signal changes or while a keyed transition is active.
     pub fn needs_frame(&self) -> bool {
         self.dirty.get() || self.animating
+    }
+
+    /// Handles input for a composed frame. Apply returned values to application
+    /// state before rebuilding the tree. The frame also tracks successive edits
+    /// so multiple input messages can be handled between redraws.
+    pub fn handle_input(
+        &mut self,
+        frame: &mut ComposedFrame,
+        input: Input<'_>,
+    ) -> Option<ControlEvent> {
+        let (changed, event) = self.interaction.dispatch(frame, input);
+        if changed || event.is_some() {
+            self.dirty.set(true);
+        }
+        event
     }
 
     /// Lays out the tree in client pixels and samples its transitions at `now`.
@@ -249,6 +293,7 @@ impl Composer {
             scene: Scene::new(background),
             animating: false,
             hits: Vec::new(),
+            widgets: Vec::new(),
         };
         let style = Computed::resolve(root, stylesheet, &Computed::default());
         let bounds = Rect::new(
@@ -262,8 +307,10 @@ impl Composer {
             stylesheet,
             frame: &mut frame,
             now,
+            interaction: &self.interaction,
         };
         layout.place(root, &style, bounds, 1.0);
+        self.interaction.retain(&frame);
         self.animating = frame.animating;
         self.dirty.set(false);
         Ok(frame)
@@ -310,6 +357,9 @@ impl Computed {
         result.visual.color = parent.visual.color;
         result.font_size = parent.font_size;
         result.font_family = Rc::clone(&parent.font_family);
+        if let Kind::Control(control) = &node.kind {
+            result.apply(&control.default_style());
+        }
         for style in node
             .classes
             .iter()
@@ -411,6 +461,7 @@ struct Layout<'a> {
     stylesheet: &'a StyleSheet,
     frame: &'a mut ComposedFrame,
     now: Instant,
+    interaction: &'a Interaction,
 }
 
 impl Layout<'_> {
@@ -437,18 +488,28 @@ impl Layout<'_> {
             visual = current;
             self.frame.animating |= active;
         }
-        let opacity = parent_opacity * visual.opacity;
+        let disabled_opacity = if node.disabled && matches!(node.kind, Kind::Control(_)) {
+            0.55
+        } else {
+            1.0
+        };
+        let opacity = parent_opacity * visual.opacity * disabled_opacity;
         let bounds = Rect::new(
             bounds.x + visual.x,
             bounds.y + visual.y,
             bounds.width,
             bounds.height,
         );
+        let enabled = !node.disabled && opacity > 0.0 && bounds.is_visible();
         if let Some(action) = node.action
-            && opacity > 0.0
-            && bounds.is_visible()
+            && !matches!(node.kind, Kind::Control(_))
+            && enabled
         {
-            self.frame.hits.push((bounds, action));
+            self.frame.hits.push(Hit {
+                bounds,
+                action,
+                widget: None,
+            });
         }
         if visual.background.alpha != 0 && opacity > 0.0 {
             self.frame.scene.rect(
@@ -478,6 +539,38 @@ impl Layout<'_> {
                 },
             ),
             Kind::Label(_) => {}
+            Kind::Control(control) => {
+                let interactive =
+                    enabled && control.interactive() && node.action.is_some() && node.key.is_some();
+                let state = self.interaction.visual(node.key, interactive);
+                control.paint(
+                    &mut self.frame.scene,
+                    Paint {
+                        bounds,
+                        inset,
+                        style,
+                        color: visual.color.with_opacity(opacity),
+                        opacity,
+                        state,
+                    },
+                );
+                if interactive {
+                    let index = self.frame.widgets.len();
+                    let key = node.key.expect("interactive control has a key");
+                    let action = node.action.expect("interactive control has an action");
+                    self.frame.widgets.push(Widget {
+                        key,
+                        action,
+                        inset,
+                        control: control.clone(),
+                    });
+                    self.frame.hits.push(Hit {
+                        bounds,
+                        action,
+                        widget: Some(index),
+                    });
+                }
+            }
         }
     }
 
@@ -502,16 +595,19 @@ impl Layout<'_> {
                 } else {
                     style.height
                 };
-                let default_height = !horizontal && matches!(child.kind, Kind::Label(_));
-                let natural = if default_height {
-                    style.font_size + 2.0 * style.padding + 4.0
+                let natural = if horizontal {
+                    None
                 } else {
-                    0.0
+                    match &child.kind {
+                        Kind::Label(_) => Some(style.font_size + 2.0 * style.padding + 4.0),
+                        Kind::Control(control) => Some(control.preferred_height(&style)),
+                        Kind::Container(_, _) => None,
+                    }
                 };
-                let base = explicit.unwrap_or(natural).min(available);
+                let base = explicit.or(natural).unwrap_or(0.0).min(available);
                 let growth = style
                     .grow
-                    .unwrap_or(if explicit.is_none() && !default_height {
+                    .unwrap_or(if explicit.is_none() && natural.is_none() {
                         1.0
                     } else {
                         0.0

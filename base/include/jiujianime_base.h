@@ -44,6 +44,7 @@ typedef enum JiujianIMEBaseUiKind {
     JIUJIANIME_BASE_UI_COLUMN = 0,
     JIUJIANIME_BASE_UI_ROW = 1,
     JIUJIANIME_BASE_UI_TEXT = 2,
+    JIUJIANIME_BASE_UI_CONTROL = 3,
 } JiujianIMEBaseUiKind;
 
 typedef struct JiujianIMEBaseUiElement {
@@ -74,6 +75,85 @@ __declspec(dllimport) int32_t jiujianime_base_ui_render(
 /* Returns the hit element's click action from the last presented frame, or zero. */
 __declspec(dllimport) uint64_t jiujianime_base_ui_hit_test(
     const JiujianIMEBaseUi *ui, float x, float y);
+
+typedef enum JiujianIMEBaseControlKind {
+    JIUJIANIME_BASE_CONTROL_BUTTON = 1,
+    JIUJIANIME_BASE_CONTROL_CHECKBOX = 2,
+    JIUJIANIME_BASE_CONTROL_SWITCH = 3,
+    JIUJIANIME_BASE_CONTROL_RADIO_GROUP = 4,
+    JIUJIANIME_BASE_CONTROL_TEXT_INPUT = 5,
+    JIUJIANIME_BASE_CONTROL_SLIDER = 6,
+    JIUJIANIME_BASE_CONTROL_PROGRESS_BAR = 7,
+    JIUJIANIME_BASE_CONTROL_SEPARATOR = 8,
+} JiujianIMEBaseControlKind;
+
+#define JIUJIANIME_BASE_CONTROL_DISABLED 1u
+#define JIUJIANIME_BASE_CONTROL_CHECKED 2u
+
+typedef struct JiujianIMEBaseUiControl {
+    size_t element_index;
+    uint32_t kind, flags;
+    const uint8_t *placeholder;
+    size_t placeholder_length;
+    size_t selected_index; /* Zero-based, SIZE_MAX for no selection. */
+    float value, min, max, step;
+} JiujianIMEBaseUiControl;
+
+/* Provide one control descriptor per UI_CONTROL element and stable, nonzero
+ * keys and actions for interactive controls. Use the element's text for the
+ * label, current input value, or newline-separated radio labels. Progress
+ * uses value in [0, 1]. A nonpositive slider step gives continuous dragging.
+ * Zero padding/radius and zero-alpha colors use the control's default style. */
+__declspec(dllimport) int32_t jiujianime_base_ui_render_controls(
+    JiujianIMEBaseUi *ui, const JiujianIMEBaseUiElement *elements, size_t count,
+    const JiujianIMEBaseUiControl *controls, size_t control_count,
+    JiujianIMEBaseColor background);
+
+typedef enum JiujianIMEBaseInputKind {
+    JIUJIANIME_BASE_INPUT_POINTER_DOWN = 1,
+    JIUJIANIME_BASE_INPUT_POINTER_MOVE = 2,
+    JIUJIANIME_BASE_INPUT_POINTER_UP = 3,
+    JIUJIANIME_BASE_INPUT_POINTER_CANCEL = 4,
+    JIUJIANIME_BASE_INPUT_KEY = 5,
+    JIUJIANIME_BASE_INPUT_TEXT = 6,
+    JIUJIANIME_BASE_INPUT_FOCUS_LOST = 7,
+} JiujianIMEBaseInputKind;
+
+#define JIUJIANIME_BASE_INPUT_SHIFT 1u
+#define JIUJIANIME_BASE_INPUT_REDRAW 1
+#define JIUJIANIME_BASE_INPUT_EVENT 2
+
+typedef struct JiujianIMEBaseUiInput {
+    uint32_t kind, virtual_key, modifiers;
+    float x, y;
+    const uint8_t *text;
+    size_t text_length;
+} JiujianIMEBaseUiInput;
+
+typedef enum JiujianIMEBaseEventKind {
+    JIUJIANIME_BASE_EVENT_ACTIVATED = 1,
+    JIUJIANIME_BASE_EVENT_CHECKED = 2,
+    JIUJIANIME_BASE_EVENT_SELECTED = 3,
+    JIUJIANIME_BASE_EVENT_TEXT_CHANGED = 4,
+    JIUJIANIME_BASE_EVENT_VALUE_CHANGED = 5,
+    JIUJIANIME_BASE_EVENT_SUBMITTED = 6,
+} JiujianIMEBaseEventKind;
+
+typedef struct JiujianIMEBaseUiEvent {
+    uint64_t action;
+    uint32_t kind, checked;
+    size_t selected_index;
+    float value;
+    const uint8_t *text;
+    size_t text_length;
+} JiujianIMEBaseUiEvent;
+
+/* Send client coordinates, Win32 virtual keys, or committed UTF-8 text.
+ * Forward drag events through pointer release/cancel and focus-loss events.
+ * Returns REDRAW/EVENT flags or a negative status. Apply event values before
+ * rebuilding the tree. Copy returned text before the next ui_input or ui_close. */
+__declspec(dllimport) int32_t jiujianime_base_ui_input(
+    JiujianIMEBaseUi *ui, const JiujianIMEBaseUiInput *input, JiujianIMEBaseUiEvent *event);
 
 #ifdef __cplusplus
 }

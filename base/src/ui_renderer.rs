@@ -115,6 +115,7 @@ enum Draw {
     Text {
         bounds: Rect,
         text: Text,
+        caret: Option<usize>,
     },
 }
 
@@ -142,7 +143,15 @@ impl Scene {
     }
 
     pub fn text(&mut self, bounds: Rect, text: Text) {
-        self.draws.push(Draw::Text { bounds, text });
+        self.text_with_caret(bounds, text, None);
+    }
+
+    pub(crate) fn text_with_caret(&mut self, bounds: Rect, text: Text, caret: Option<usize>) {
+        self.draws.push(Draw::Text {
+            bounds,
+            text,
+            caret,
+        });
     }
 }
 

@@ -36,14 +36,17 @@ pub(super) fn paint(
                     antialias && scale == 1,
                 );
             }
-            Draw::Text { bounds, text }
-                if bounds.is_visible()
-                    && text.color.alpha > 0
-                    && text.size.is_finite()
-                    && text.size > 0.0
-                    && !text.content.is_empty() =>
+            Draw::Text {
+                bounds,
+                text,
+                caret,
+            } if bounds.is_visible()
+                && text.color.alpha > 0
+                && text.size.is_finite()
+                && text.size > 0.0
+                && (!text.content.is_empty() || caret.is_some()) =>
             {
-                canvas.text(scaled(*bounds, scale), text, scale)?;
+                canvas.text(scaled(*bounds, scale), text, scale, *caret)?;
             }
             _ => {}
         }
@@ -90,7 +93,13 @@ impl Canvas<'_> {
         }
     }
 
-    fn text(&mut self, bounds: Rect, text: &Text, scale: u32) -> io::Result<()> {
+    fn text(
+        &mut self,
+        bounds: Rect,
+        text: &Text,
+        scale: u32,
+        caret: Option<usize>,
+    ) -> io::Result<()> {
         let x = bounds.x.round() as i32;
         let y = bounds.y.round() as i32;
         let width = (bounds.width.round() as i32).min(self.width.saturating_mul(2));
@@ -112,7 +121,7 @@ impl Canvas<'_> {
             ));
         }
         let font_size = (text.size * scale as f32).round().clamp(1.0, 4096.0) as i32;
-        let mask = system_text_mask(&text.content, &text.family, font_size, width, height)?;
+        let mask = system_text_mask(&text.content, &text.family, font_size, width, height, caret)?;
         let channels = channels(text.color, self.bgr);
         for row in y.max(0)..bottom.min(self.height) {
             let offset = (row - y) as usize * width as usize;
@@ -184,11 +193,23 @@ mod tests {
 
     #[test]
     fn draws_distinct_glyphs_with_the_windows_font_system() -> io::Result<()> {
-        let first = system_text_mask("A", "Segoe UI", 26, 40, 40)?;
-        let second = system_text_mask("B", "Segoe UI", 26, 40, 40)?;
+        let first = system_text_mask("A", "Segoe UI", 26, 40, 40, None)?;
+        let second = system_text_mask("B", "Segoe UI", 26, 40, 40, None)?;
         assert!(first.iter().any(|&value| value != 0));
         assert!(second.iter().any(|&value| value != 0));
         assert_ne!(first, second);
+        Ok(())
+    }
+
+    #[test]
+    fn editor_caret_is_kept_inside_the_text_mask() -> io::Result<()> {
+        let empty = system_text_mask("", "Segoe UI", 16, 20, 32, Some(0))?;
+        assert_eq!(empty[16 * 20], 255);
+        assert_eq!(empty[16 * 20 + 1], 0);
+
+        let text = "WWWWWWWW";
+        let scrolled = system_text_mask(text, "Segoe UI", 16, 20, 32, Some(text.len()))?;
+        assert_eq!(scrolled[16 * 20 + 19], 255);
         Ok(())
     }
 }

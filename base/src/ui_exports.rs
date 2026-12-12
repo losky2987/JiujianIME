@@ -15,6 +15,7 @@ pub struct UiSession {
     renderer: Renderer,
     composer: Composer,
     frame: Option<ComposedFrame>,
+    event_text: String,
 }
 
 #[repr(C)]
@@ -58,6 +59,7 @@ pub unsafe extern "C" fn jiujianime_base_ui_open(
                 renderer,
                 composer: Composer::default(),
                 frame: None,
+                event_text: String::new(),
             });
             unsafe { output.write(Box::into_raw(session)) };
             0
@@ -87,7 +89,16 @@ pub unsafe extern "C" fn jiujianime_base_ui_render(
         return INVALID_ARGUMENT;
     }
     let elements = unsafe { slice::from_raw_parts(elements, count) };
-    let Some(root) = build_tree(elements) else {
+    render_elements(session, elements, &[], background)
+}
+
+fn render_elements(
+    session: &mut UiSession,
+    elements: &[UiElement],
+    controls: &[Option<&UiControl>],
+    background: Color,
+) -> i32 {
+    let Some(root) = build_tree(elements, controls) else {
         return INVALID_ARGUMENT;
     };
     let (width, height) = match session.renderer.client_size() {
@@ -144,6 +155,7 @@ fn status(error: RenderError) -> i32 {
 
 struct Branch<'a> {
     element: &'a UiElement,
+    control: Option<&'a UiControl>,
     children: Vec<Node>,
     depth: u8,
 }
@@ -151,22 +163,33 @@ struct Branch<'a> {
 impl Branch<'_> {
     fn finish(mut self) -> Option<Node> {
         let element = self.element;
+        let is_control = self.control.is_some();
         self.children.reverse();
         let mut node = match element.kind {
             0 => Node::container(Direction::Column, self.children),
             1 => Node::container(Direction::Row, self.children),
             2 => Node::label(unsafe { utf8(element.text, element.text_length) }?),
+            3 => {
+                let info = self.control?;
+                let disabled = info.disabled();
+                let control = info.decode(element)?;
+                if control.interactive() && !disabled && (element.key == 0 || element.action == 0) {
+                    return None;
+                }
+                Node::from_control(control).disabled(disabled)
+            }
             _ => return None,
         }
         .style(Style {
             width: (element.width > 0.0).then_some(element.width),
             height: (element.height > 0.0).then_some(element.height),
             grow: (element.grow > 0.0).then_some(element.grow),
-            padding: Some(element.padding),
+            padding: (!is_control || element.padding != 0.0).then_some(element.padding),
             gap: Some(element.gap),
-            background: Some(element.background),
-            color: Some(element.foreground),
-            corner_radius: Some(element.radius),
+            background: (!is_control || element.background.alpha != 0)
+                .then_some(element.background),
+            color: (!is_control || element.foreground.alpha != 0).then_some(element.foreground),
+            corner_radius: (!is_control || element.radius != 0.0).then_some(element.radius),
             opacity: Some(element.opacity),
             font_size: (element.font_size > 0.0).then_some(element.font_size),
             offset_x: Some(element.offset_x),
@@ -188,9 +211,13 @@ impl Branch<'_> {
     }
 }
 
-fn build_tree(elements: &[UiElement]) -> Option<Node> {
+fn build_tree(elements: &[UiElement], controls: &[Option<&UiControl>]) -> Option<Node> {
     let mut branches = Vec::<Branch<'_>>::with_capacity(elements.len());
     for (index, element) in elements.iter().enumerate() {
+        let control = controls.get(index).copied().flatten();
+        if (element.kind == 3) != control.is_some() {
+            return None;
+        }
         let depth = if index == 0 {
             0
         } else {
@@ -202,6 +229,7 @@ fn build_tree(elements: &[UiElement]) -> Option<Node> {
         };
         branches.push(Branch {
             element,
+            control,
             children: Vec::new(),
             depth,
         });
@@ -213,3 +241,6 @@ fn build_tree(elements: &[UiElement]) -> Option<Node> {
     }
     branches.pop()?.finish()
 }
+mod controls;
+
+use controls::UiControl;
