@@ -6,7 +6,7 @@ const NOT_FOUND: isize = -1;
 const INVALID_ARGUMENT: isize = -2;
 const DATABASE_ERROR: isize = -3;
 
-unsafe fn utf8<'a>(data: *const u8, length: usize) -> Option<&'a str> {
+pub(super) unsafe fn utf8<'a>(data: *const u8, length: usize) -> Option<&'a str> {
     if length == 0 {
         return Some("");
     }

@@ -6,7 +6,7 @@
 类型：动态链接库
 作者：吟风星璇
 公司：吟风星璇
-文件版本：0.0.1.1 Alpha
+文件版本：0.0.1.2 Alpha
 产品名称：JiujianIME.Base
 产品版本：0.0.1
 版权：ALL RIGHTS RESERVED. ©吟风星璇 2026

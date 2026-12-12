@@ -5,6 +5,18 @@ use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
 use std::{io, ptr, slice};
 
+mod text;
+pub(crate) use text::system_text_mask;
+
+#[derive(Default)]
+#[repr(C)]
+struct Rect {
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+}
+
 #[repr(C)]
 struct Guid(u32, u16, u16, [u8; 8]);
 
@@ -36,6 +48,28 @@ unsafe extern "system" {
 unsafe extern "system" {
     fn GetKeyboardLayout(thread_id: u32) -> *mut c_void;
     fn GetKeyState(virtual_key: i32) -> i16;
+    fn GetClientRect(window: *mut c_void, rect: *mut Rect) -> i32;
+    fn GetWindowLongPtrW(window: *mut c_void, index: i32) -> isize;
+    fn IsIconic(window: *mut c_void) -> i32;
+}
+
+pub(crate) fn window_instance(window: *mut c_void) -> io::Result<*mut c_void> {
+    let instance = unsafe { GetWindowLongPtrW(window, -6) } as *mut c_void; // GWLP_HINSTANCE
+    if instance.is_null() {
+        return Err(io::Error::other("The window has no Win32 instance"));
+    }
+    Ok(instance)
+}
+
+pub(crate) fn client_size(window: *mut c_void) -> io::Result<(u32, u32)> {
+    if unsafe { IsIconic(window) } != 0 {
+        return Ok((0, 0));
+    }
+    let mut rect = Rect::default();
+    if unsafe { GetClientRect(window, &mut rect) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok((rect.right.max(0) as u32, rect.bottom.max(0) as u32))
 }
 
 /// Returns the current user's LocalAppData known folder.
