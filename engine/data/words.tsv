@@ -1,0 +1,290 @@
+# 拼音（用空格分音节）｜词｜量化词频
+ni hao|你好|109
+nin hao|您好|104
+shi jie|世界|109
+zhong guo|中国|116
+zhong wen|中文|108
+han yu|汉语|102
+pin yin|拼音|104
+han yu pin yin|汉语拼音|112
+jiu jian|九键|104
+jiu jian shu ru fa|九键输入法|114
+shu ru|输入|108
+shu ru fa|输入法|113
+shu chu|输出|100
+jian pan|键盘|108
+shu zi|数字|104
+xiao jian pan|小键盘|105
+xiao shu zi jian pan|小数字键盘|99
+an jian|按键|101
+xuan ze|选择|107
+que ren|确认|106
+hou xuan|候选|100
+zi fu|字符|96
+ju zi|句子|97
+ci yu|词语|98
+ci ku|词库|100
+gong zuo|工作|112
+xue xi|学习|110
+sheng huo|生活|108
+peng you|朋友|107
+jia ren|家人|104
+jin tian|今天|112
+ming tian|明天|110
+zuo tian|昨天|106
+tian qi|天气|107
+tian qi yu bao|天气预报|106
+zao shang|早上|106
+wan shang|晚上|106
+zao shang hao|早上好|110
+wan an|晚安|108
+bu ke qi|不客气|109
+xie xie|谢谢|112
+xie xie ni|谢谢你|114
+dui bu qi|对不起|111
+mei guan xi|没关系|109
+zai jian|再见|110
+qing wen|请问|111
+bu zhi dao|不知道|114
+zhi dao|知道|111
+ni men|你们|112
+wo men|我们|116
+ta men|他们|113
+mei you|没有|114
+ke yi|可以|115
+bu yao|不要|111
+ru guo|如果|112
+yin wei|因为|113
+suo yi|所以|111
+ran hou|然后|111
+dan shi|但是|110
+xian zai|现在|114
+zhe ge|这个|115
+na ge|那个|110
+shen me|什么|116
+zen me|怎么|115
+wei shen me|为什么|111
+zen me yang|怎么样|112
+yi ge|一个|116
+yi qi|一起|111
+yi yang|一样|111
+yi jing|已经|110
+yi dian|一点|110
+yi xia|一下|111
+yi hui er|一会儿|104
+yi tian|一天|106
+yi zhi|一直|109
+you shi hou|有时候|108
+shi hou|时候|114
+shi jian|时间|113
+shi ji|实际|105
+shi shi|试试|105
+di fang|地方|110
+di zhi|地址|104
+dao da|到达|103
+hui jia|回家|109
+shang ban|上班|108
+xia ban|下班|108
+shang xue|上学|106
+fang xue|放学|105
+gong si|公司|112
+xue xiao|学校|110
+da xue|大学|108
+zhong xue|中学|106
+xiao xue|小学|105
+xue sheng|学生|109
+lao shi|老师|110
+tong xue|同学|108
+tong shi|同事|107
+ke cheng|课程|103
+kao shi|考试|107
+cheng ji|成绩|104
+jiao yu|教育|106
+shu dian|书店|102
+tu shu guan|图书馆|105
+chi fan|吃饭|110
+he shui|喝水|106
+zao fan|早饭|103
+wu fan|午饭|103
+wan fan|晚饭|105
+can ting|餐厅|106
+kai xin|开心|108
+gao xing|高兴|108
+kuai le|快乐|107
+xi huan|喜欢|111
+wo ai ni|我爱你|112
+ai qing|爱情|105
+xin qing|心情|106
+sheng ri|生日|105
+sheng ri kuai le|生日快乐|114
+xin nian|新年|106
+xin nian kuai le|新年快乐|113
+chun jie|春节|107
+zhong qiu jie|中秋节|105
+duan wu jie|端午节|104
+jie ri|节日|105
+fang jia|放假|108
+zhou mo|周末|107
+lv you|旅游|107
+gong yuan|公园|106
+bei jing|北京|112
+shang hai|上海|111
+guang zhou|广州|108
+shen zhen|深圳|108
+hang zhou|杭州|108
+cheng du|成都|108
+wu han|武汉|107
+nan jing|南京|108
+chong qing|重庆|109
+tian jin|天津|107
+xi an|西安|108
+he nan|河南|108
+he bei|河北|107
+shan dong|山东|107
+guang dong|广东|108
+xiang gang|香港|109
+tai wan|台湾|109
+ao men|澳门|105
+zhang san|张三|102
+li si|李四|102
+wang wu|王五|101
+gong jiao che|公交车|107
+di tie|地铁|108
+huo che|火车|107
+fei ji|飞机|109
+ji chang|机场|107
+qi che|汽车|108
+yi yuan|医院|110
+yi sheng|医生|109
+shen ti|身体|109
+jian kang|健康|110
+yun dong|运动|108
+pao bu|跑步|106
+lan qiu|篮球|104
+zu qiu|足球|106
+you xi|游戏|108
+yin yue|音乐|108
+dian ying|电影|109
+dian shi|电视|108
+zhao pian|照片|108
+tu pian|图片|107
+shi pin|视频|108
+xin wen|新闻|110
+xiao xi|消息|109
+xin xi|信息|110
+shou ji|手机|113
+dian hua|电话|112
+dian nao|电脑|111
+ji suan ji|计算机|108
+hu lian wang|互联网|108
+wang luo|网络|110
+wang zhan|网站|109
+sou suo|搜索|108
+qing shu ru|请输入|108
+deng lu|登录|109
+zhu ce|注册|107
+zhang hao|账号|108
+mi ma|密码|108
+yong hu|用户|110
+she zhi|设置|111
+pei zhi|配置|108
+wen jian|文件|112
+wen dang|文档|109
+shu ju|数据|110
+shu ju ku|数据库|111
+bao cun|保存|110
+da kai|打开|111
+guan bi|关闭|110
+kai shi|开始|111
+jie shu|结束|108
+qu xiao|取消|109
+shan chu|删除|110
+bian ji|编辑|107
+fu zhi|复制|109
+zhan tie|粘贴|108
+shang ping|上屏|101
+fan ye|翻页|103
+shang yi ye|上一页|103
+xia yi ye|下一页|103
+zuo bian|左边|106
+you bian|右边|106
+yi dong|移动|109
+wei zhi|位置|109
+guang biao|光标|102
+miao shu|描述|103
+jie guo|结果|112
+cheng gong|成功|110
+shi bai|失败|108
+cuo wu|错误|109
+ti shi|提示|108
+bang zhu|帮助|109
+jie jue|解决|109
+wen ti|问题|114
+fang fa|方法|111
+cuo shi|措施|105
+ce shi|测试|108
+bian yi|编译|106
+cheng xu|程序|110
+ruan jian|软件|109
+xi tong|系统|113
+chu li|处理|110
+quan xian|权限|108
+an quan|安全|112
+geng xin|更新|109
+an zhuang|安装|110
+xie zai|卸载|106
+ban ben|版本|109
+zhi chi|支持|110
+gong neng|功能|111
+mo kuai|模块|105
+yin qing|引擎|104
+fu wu|服务|112
+wen ding|稳定|107
+xing neng|性能|108
+shi yong|使用|113
+xia zai|下载|110
+yu bao|预报|105
+zhu ni|祝你|109
+yong yu|用于|109
+ti gong|提供|110
+xu yao|需要|113
+zhong yao|重要|111
+zui jin|最近|109
+zui hao|最好|109
+yi si|意思|109
+ren min|人民|112
+gong he guo|共和国|110
+zhong hua|中华|109
+zhong hua ren min gong he guo|中华人民共和国|118
+dian shi tai|电视台|107
+pu tong hua|普通话|110
+zhong yang|中央|108
+zi ran|自然|108
+sheng ming|生命|107
+fa zhan|发展|113
+ke ji|科技|109
+ke xue|科学|109
+li shi|历史|109
+wen hua|文化|111
+she hui|社会|113
+huan jing|环境|110
+jing ji|经济|113
+jiao tong|交通|109
+ren lei|人类|107
+mei li|美丽|108
+yin feng|吟风|98
+xing xuan|星璇|98
+yin feng xing xuan|吟风星璇|108
+# 前词｜后词｜量化转移加分
+你好>世界|18
+请问>怎么|15
+天气>预报|14
+软件>版本|14
+学习>汉语|15
+使用>输入法|16
+下载>文件|14
+测试>结果|14
+保存>文件|17
+今天>晚上|15
+明天>见|16
+祝你>生日快乐|18

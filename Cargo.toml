@@ -7,7 +7,7 @@ edition = "2024"
 name = "jiujianime"
 
 [workspace]
-members = ["base"]
+members = ["base", "engine"]
 resolver = "3"
 
 [dependencies]

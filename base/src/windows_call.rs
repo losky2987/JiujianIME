@@ -5,6 +5,9 @@ use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
 use std::{io, ptr, slice};
 
+pub mod ime;
+pub mod library;
+pub mod mapped_file;
 mod text;
 pub(crate) use text::system_text_mask;
 
@@ -18,6 +21,7 @@ struct Rect {
 }
 
 #[repr(C)]
+#[derive(Default, PartialEq, Eq)]
 struct Guid(u32, u16, u16, [u8; 8]);
 
 const LOCAL_APP_DATA: Guid = Guid(

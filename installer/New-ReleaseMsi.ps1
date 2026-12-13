@@ -44,10 +44,17 @@ function Add-MsiSequence([string] $Table, [System.Collections.IDictionary] $Acti
 
 $binaries = @(Get-Item -LiteralPath $Files)
 $baseName = "JiujianIME.Base.$Architecture.dll"
+$engineName = "JiujianIME.Engine.$Architecture.dll"
+$dictionaryName = "JiujianIME.Engine.$Architecture.dict"
 $base = $binaries | Where-Object Name -EQ $baseName | Select-Object -First 1
 if ($null -eq $base -or $base.VersionInfo.OriginalFilename -ne $baseName -or $base.VersionInfo.IsDebug) {
     throw "Invalid or missing Release Base DLL for $Architecture."
 }
+$engine = $binaries | Where-Object Name -EQ $engineName | Select-Object -First 1
+if ($null -eq $engine -or $engine.VersionInfo.OriginalFilename -ne $engineName -or $engine.VersionInfo.IsDebug) {
+    throw "Invalid or missing Release Engine DLL for $Architecture."
+}
+if ($dictionaryName -notin $binaries.Name) { throw "Missing Engine dictionary for $Architecture." }
 $productVersion = ($Version -split '[-+]', 2)[0]
 $msiVersion = [version] $productVersion
 if ($msiVersion.Major -gt 255 -or $msiVersion.Minor -gt 255 -or $msiVersion.Build -gt 65535) {
@@ -58,10 +65,12 @@ if ($Architecture -eq 'AMD64') {
     $template = 'x64;1033'
     $productCode = '{0A047BED-8EE3-4324-84D3-D9BA7F063955}'
     $componentId = '{DF4AD0B4-8E51-4B65-90A4-227EF5F1C629}'
+    $engineComponentId = '{CCD1EE11-8FDA-4278-A2C4-A32CBCA868A6}'
 } else {
     $template = 'Arm64;1033'
     $productCode = '{B89953CE-824A-4904-9A2D-9F4BB4CF5BC0}'
     $componentId = '{C78D3E76-CA99-4BF2-884E-AE7BFB6E1F44}'
+    $engineComponentId = '{EC8343DD-D962-4E36-8A8F-A5318B657C98}'
 }
 
 $work = Split-Path -LiteralPath $OutputPath
@@ -122,12 +131,15 @@ try {
 
     Invoke-MsiSql 'CREATE TABLE Component (Component CHAR(72) NOT NULL, ComponentId CHAR(38), Directory_ CHAR(72) NOT NULL, Attributes SHORT NOT NULL, Condition CHAR(255), KeyPath CHAR(72) PRIMARY KEY Component)'
     Invoke-MsiSql "INSERT INTO Component (Component, ComponentId, Directory_, Attributes, KeyPath) VALUES ('Base', '$componentId', 'INSTALLDIR', 260, 'BaseInstallPath')"
+    $engineFileId = ($entries | Where-Object { $_.File.Name -eq $engineName }).Id
+    Invoke-MsiSql "INSERT INTO Component (Component, ComponentId, Directory_, Attributes, KeyPath) VALUES ('Engine', '$engineComponentId', 'INSTALLDIR', 256, '$engineFileId')"
     Invoke-MsiSql 'CREATE TABLE Registry (Registry CHAR(72) NOT NULL, Root SHORT NOT NULL, `Key` CHAR(255) NOT NULL LOCALIZABLE, Name CHAR(255) LOCALIZABLE, Value LONGCHAR LOCALIZABLE, Component_ CHAR(72) NOT NULL PRIMARY KEY Registry)'
     Invoke-MsiSql ('INSERT INTO Registry (Registry, Root, `Key`, Name, Value, Component_) VALUES (''BaseInstallPath'', 1, ''Software\JiujianIME\Installer'', ''{0}'', ''[INSTALLDIR]'', ''Base'')' -f $Architecture)
     Invoke-MsiSql 'CREATE TABLE Feature (Feature CHAR(38) NOT NULL, Feature_Parent CHAR(38), Title CHAR(64) LOCALIZABLE, Description CHAR(255) LOCALIZABLE, Display SHORT, Level SHORT NOT NULL, Directory_ CHAR(72), Attributes SHORT NOT NULL PRIMARY KEY Feature)'
     Invoke-MsiSql "INSERT INTO Feature (Feature, Title, Display, Level, Attributes) VALUES ('Base', 'JiujianIME', 1, 1, 0)"
     Invoke-MsiSql 'CREATE TABLE FeatureComponents (Feature_ CHAR(38) NOT NULL, Component_ CHAR(72) NOT NULL PRIMARY KEY Feature_, Component_)'
     Invoke-MsiSql "INSERT INTO FeatureComponents (Feature_, Component_) VALUES ('Base', 'Base')"
+    Invoke-MsiSql "INSERT INTO FeatureComponents (Feature_, Component_) VALUES ('Base', 'Engine')"
 
     Invoke-MsiSql 'CREATE TABLE File (File CHAR(72) NOT NULL, Component_ CHAR(72) NOT NULL, FileName CHAR(255) NOT NULL LOCALIZABLE, FileSize LONG NOT NULL, Version CHAR(72), Language CHAR(20), Attributes SHORT, Sequence SHORT NOT NULL PRIMARY KEY File)'
     foreach ($entry in $entries) {
@@ -140,8 +152,9 @@ try {
                 $record.StringData(2) = '{0}.{1}.{2}.{3}' -f $fileVersion.FileMajorPart,
                     $fileVersion.FileMinorPart, $fileVersion.FileBuildPart, $fileVersion.FilePrivatePart
             }
-            if ($binary.Name -eq $baseName) { $record.StringData(3) = '2052' }
-            Invoke-MsiSql "INSERT INTO File (File, Component_, FileName, FileSize, Version, Language, Attributes, Sequence) VALUES ('$($entry.Id)', 'Base', ?, $($binary.Length), ?, ?, 16384, $($entry.Sequence))" $record
+            if ($binary.Name -in @($baseName, $engineName)) { $record.StringData(3) = '2052' }
+            $component = if ($binary.Name -in @($engineName, $dictionaryName)) { 'Engine' } else { 'Base' }
+            Invoke-MsiSql "INSERT INTO File (File, Component_, FileName, FileSize, Version, Language, Attributes, Sequence) VALUES ('$($entry.Id)', '$component', ?, $($binary.Length), ?, ?, 16384, $($entry.Sequence))" $record
         } finally {
             [void] [Runtime.InteropServices.Marshal]::FinalReleaseComObject($record)
             $record = $null

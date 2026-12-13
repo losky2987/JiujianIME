@@ -24,7 +24,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Could not read the Cargo workspace.' }
     $project = $metadata.packages | Where-Object name -CEQ 'JiujianIME' | Select-Object -First 1
     $base = $metadata.packages | Where-Object name -CEQ 'jiujianime-base' | Select-Object -First 1
-    if ($null -eq $project -or $null -eq $base) { throw 'The JiujianIME and Base packages are required.' }
+    $engine = $metadata.packages | Where-Object name -CEQ 'jiujianime-engine' | Select-Object -First 1
+    if ($null -eq $project -or $null -eq $base -or $null -eq $engine) {
+        throw 'The JiujianIME, Base and Engine packages are required.'
+    }
 
     $failures = [System.Collections.Generic.List[string]]::new()
 
@@ -45,24 +48,29 @@ try {
                 )
                 if ($profile -eq 'release') { $options += '--release' }
 
-                $artifacts = & cargo @options | ForEach-Object { ConvertFrom-Json -InputObject $_ } |
-                    Where-Object {
-                        $_.reason -eq 'compiler-artifact' -and $_.package_id -cin $metadata.workspace_members -and
-                        ('bin' -in $_.target.kind -or 'cdylib' -in $_.target.crate_types)
-                    }
+                $messages = & cargo @options | ForEach-Object { ConvertFrom-Json -InputObject $_ }
                 if ($LASTEXITCODE -ne 0) { throw "Cargo $profile build failed." }
+                $artifacts = $messages | Where-Object {
+                    $_.reason -eq 'compiler-artifact' -and $_.package_id -cin $metadata.workspace_members -and
+                    ('bin' -in $_.target.kind -or 'cdylib' -in $_.target.crate_types)
+                }
+                $engineBuild = $messages | Where-Object {
+                    $_.reason -eq 'build-script-executed' -and $_.package_id -ceq $engine.id
+                } | Select-Object -First 1
 
                 $files = @{}
-                $hasBase = $false
+                $moduleNames = @{
+                    'jiujianime_base.dll' = "JiujianIME.Base.$arch.dll"
+                    'jiujianime_engine.dll' = "JiujianIME.Engine.$arch.dll"
+                }
                 foreach ($artifact in $artifacts) {
                     foreach ($path in $artifact.filenames) {
                         if ([IO.Path]::GetExtension($path) -notin @('.dll', '.exe')) { continue }
-                        if ($artifact.package_id -ceq $base.id -and [IO.Path]::GetFileName($path) -eq 'jiujianime_base.dll') {
-                            $name = "JiujianIME.Base.$arch.dll"
+                        $name = [IO.Path]::GetFileName($path)
+                        if ($moduleNames.ContainsKey($name)) {
+                            $name = $moduleNames[$name]
                             $destination = Join-Path $profileRoot $name
-                            $hasBase = $true
                         } else {
-                            $name = [IO.Path]::GetFileName($path)
                             $moduleDirectory = Join-Path $profileRoot $arch
                             New-Item -Path $moduleDirectory -ItemType Directory -Force | Out-Null
                             $destination = Join-Path $moduleDirectory $name
@@ -73,7 +81,14 @@ try {
                         $files[$name] = $destination
                     }
                 }
-                if (!$hasBase) { throw "The $profile build did not produce the Base DLL." }
+                foreach ($name in $moduleNames.Values) {
+                    if (!$files.ContainsKey($name)) { throw "The $profile build did not produce $name." }
+                }
+                if ($null -eq $engineBuild) { throw "The $profile build did not produce the Engine dictionary." }
+                $dictionary = "JiujianIME.Engine.$arch.dict"
+                $dictionaryPath = Join-Path $profileRoot $dictionary
+                Copy-Item -LiteralPath (Join-Path $engineBuild.out_dir 'engine.dict') -Destination $dictionaryPath -Force
+                $files[$dictionary] = $dictionaryPath
                 if ($profile -eq 'release') { $releaseFiles = @($files.Values | Sort-Object) }
             }
 

@@ -176,6 +176,29 @@ impl ConfigDb {
         statement.finish()
     }
 
+    /// Atomically writes a setting when its previous value matches, including absence.
+    pub fn compare_exchange(
+        &self,
+        key: &str,
+        expected: Option<&str>,
+        value: &str,
+    ) -> Result<bool, ConfigDbError> {
+        let statement = if let Some(expected) = expected {
+            let statement =
+                self.prepare(c"UPDATE settings SET value = ?2 WHERE key = ?1 AND value = ?3")?;
+            statement.bind(3, expected)?;
+            statement
+        } else {
+            self.prepare(
+                c"INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO NOTHING",
+            )?
+        };
+        statement.bind(1, key)?;
+        statement.bind(2, value)?;
+        statement.finish()?;
+        Ok(unsafe { sqlite3_changes(self.handle.as_ptr()) } != 0)
+    }
+
     /// Deletes a setting and reports whether it existed.
     pub fn remove(&self, key: &str) -> Result<bool, ConfigDbError> {
         let statement = self.prepare(c"DELETE FROM settings WHERE key = ?1")?;
@@ -282,6 +305,10 @@ mod tests {
             assert_eq!(database.get(key)?, None);
             database.set(key, "")?;
             assert_eq!(database.get(key)?.as_deref(), Some(""));
+            assert!(!database.compare_exchange(key, None, "bad")?);
+            assert!(database.compare_exchange(key, Some(""), "new")?);
+            assert!(!database.compare_exchange(key, Some(""), "bad")?);
+            assert!(database.compare_exchange("absent", None, "present")?);
             database.set(key, "微软拼音\0九键")?;
         }
 

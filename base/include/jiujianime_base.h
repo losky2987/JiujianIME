@@ -23,11 +23,37 @@ __declspec(dllimport) intptr_t jiujianime_base_config_set(
 __declspec(dllimport) intptr_t jiujianime_base_config_remove(
     const uint8_t *key, size_t key_length);
 
+typedef struct JiujianIMEBaseConfig JiujianIMEBaseConfig;
+typedef struct JiujianIMEBaseMapping JiujianIMEBaseMapping;
+
+/* Pass NULL and zero length for the default configuration directory. Other
+ * paths are counted UTF-16 with no terminator. Serialize calls on each handle. */
+__declspec(dllimport) JiujianIMEBaseConfig *jiujianime_base_config_open(
+    const uint16_t *directory, size_t length);
+__declspec(dllimport) void jiujianime_base_config_close(JiujianIMEBaseConfig *database);
+__declspec(dllimport) intptr_t jiujianime_base_config_read(
+    const JiujianIMEBaseConfig *database, const uint8_t *key, size_t key_length,
+    uint8_t *output, size_t capacity);
+/* Returns 1 on write, 0 on mismatch. NULL/0 means the setting must be absent.
+ * A non-NULL zero-length expected value matches an existing empty setting. */
+__declspec(dllimport) intptr_t jiujianime_base_config_compare_exchange(
+    const JiujianIMEBaseConfig *database, const uint8_t *key, size_t key_length,
+    const uint8_t *expected, size_t expected_length, const uint8_t *value, size_t value_length);
+
+/* Maps a nonempty file read-only. Bytes remain valid until map_close. */
+__declspec(dllimport) JiujianIMEBaseMapping *jiujianime_base_map_open(const uint16_t *path, size_t length);
+__declspec(dllimport) const uint8_t *jiujianime_base_map_bytes(const JiujianIMEBaseMapping *mapping, size_t *length);
+__declspec(dllimport) void jiujianime_base_map_close(JiujianIMEBaseMapping *mapping);
+
 /* Returns 0 through 9 for VK_NUMPAD0 through VK_NUMPAD9, or -1 otherwise. */
 __declspec(dllimport) int32_t jiujianime_base_numpad_digit(uint32_t virtual_key);
 /* Pass thread ID 0 for the current thread. Returns 0 if no layout was found. */
 __declspec(dllimport) uintptr_t jiujianime_base_keyboard_layout(uint32_t thread_id);
 __declspec(dllimport) int32_t jiujianime_base_num_lock_enabled(void);
+/* Activates an enabled Windows InputMethodTip on the calling input thread.
+ * Returns 1 on activation, 0 if unavailable, -1 for an invalid identifier or
+ * -2 on a TSF error. The identifier is a counted UTF-8 byte range. */
+__declspec(dllimport) int32_t jiujianime_base_activate_input_profile(const uint8_t *tip, size_t length);
 
 #define JIUJIANIME_BASE_UI_UNAVAILABLE (-4)
 #define JIUJIANIME_BASE_UI_RENDER_ERROR (-5)
